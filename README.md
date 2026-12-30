@@ -7,8 +7,8 @@ Replicação aqui no **OpenCode** do método ensinado no vídeo
 > Tudo sai de código: rascunho em Three.js, estilo medido em números, acabamento no Blender (Cycles),
 > render na nuvem (GitHub Actions) e um banco de referências que vira **skill**.
 >
-> **Repositório privado no GitHub:** https://github.com/silvestreqa-beep/cinema-blender-cena01
-> (o workflow de render já está lá; o run de teste `still` ficou em fila `queued` no GitHub Actions — ver "Próximos passos").
+> **Repositório público no GitHub:** https://github.com/silvestreqa-beep/cinema-blender-cena01
+> (o workflow de render está lá; no Actions da conta os jobs ficaram em fila `queued` — ver “Alternativas de render na nuvem”.)
 
 ---
 
@@ -155,6 +155,39 @@ gh run download <id> -n cena01-final -D saida
 
 ---
 
+## Alternativas de render na nuvem — pesquisa (30/12/2026)
+
+O render na nuvem via **GitHub Actions** ficou preso em `queued` (sem atribuir máquina) mesmo com o repositório
+**público** (onde os minutos de runner padrão são grátis e ilimitados) e com o label `ubuntu-24.04`. Isso indica
+fila/restrição da conta nova (criada em 30/11/2026) no Actions, não erro de YAML. Enquanto isso, estas são as opções
+pesquisadas e o que foi preparado:
+
+| Alternativa | Custo | Como funciona | Situação aqui |
+|---|---|---|---|
+| **Local — Cycles CPU em paralelo** | R$ 0 | Vários processos do Blender na CPU (40 GB de RAM, 12 threads) | ✅ **Em uso**: `scripts/render_paralelo.py` gera a prévia completa de 30 s (480×270, 6 amostras) em ~32 min. Final 1080p/96 amostras levaria dias. |
+| **Local — EEVEE na GPU integrada (Iris Xe)** | R$ 0 | `--engine eevee`; EEVEE usa a GPU via OpenGL mesmo em `-b` | ⚠️ Funciona (~2,5 s/quadro a 640×360 depois de ~2,6 min compilando shaders), mas a água estoura em branco — precisaria ajustar luz/reflexos. |
+| **Google Colab (GPU T4 grátis)** | R$ 0 | Notebook `colab/render_cena01_colab.ipynb` clona o repo, baixa Blender 5.3.1 Linux (405 MB) e renderiza com **Cycles CUDA** (`--gpu 1`). Requer escolher o ambiente T4 e clicar em “Conectar”. | 📄 Notebook pronto; `--gpu 1` adicionado e testado com fallback para CPU. É a **melhor rota** para o final 1080p. |
+| **SheepIt (fazenda comunitária)** | R$ 0 (paga com tempo de CPU/GPU seu) | Blender 5.3 já suportado; envia-se um `.blend` (até 2 GB), sem scripts. | 📦 `saida/cena01.blend` (0,4 MB, 100% procedural) pronto para upload. Começa com 0 pontos → prioridade baixa; ganham-se pontos rodando o cliente (38 pts/min CPU, 684 pts/min GPU). |
+| **Kaggle Notebooks** | R$ 0 | 30 h/semana de GPU T4×2; precisa de conta e `~/.kaggle/kaggle.json` | Sem credencial no PC; mesmo notebook do Colab serve. |
+| **Fazendas com crédito de teste** | R$ 0 no teste | Fox Renderfarm (US$ 25), GarageFarm (teste), RebusFarm (25 pontos), Ranch (€ 30) | Exigem cadastro; melhor para 1080p/96 amostras com prazo. |
+| **GitHub Actions (repositório público)** | R$ 0 | `.github/workflows/render.yml` já pronto (matriz, retry, montagem) | ⏳ Runs `52799716748` / `52799370000` cancelados após ficarem `queued`. Abrir chamado no GitHub Support se quiser usar. |
+
+**Decisão:** seguimos com o **Cycles CPU paralelo local** para a prévia completa e deixamos o **Colab T4** (ou o
+**SheepIt**) como caminho para o render final. Comandos:
+
+```powershell
+# prévia completa local (já rodando): 4 workers × 3 threads, 480×270, 6 amostras
+python scripts/render_paralelo.py --w 480 --h 270 --samples 6 --workers 4 --threads 3 --bounces 2
+
+# exportar o .blend para o SheepIt (ou backup)
+& "C:\Users\silve\canal-ufologia\ferramentas\blender\blender.exe" -b --factory-startup --python scripts/blender_cena.py -- `
+  --modo blend --salvar-blend "saida/cena01.blend" --w 1280 --h 720 --samples 32
+
+# Colab: abra colab/render_cena01_colab.ipynb, escolha ambiente T4 GPU e rode as células
+```
+
+---
+
 ## Passo 4 — Fichas (4 ângulos, luz neutra)
 
 ```powershell
@@ -225,17 +258,15 @@ Quando uma cena é aprovada, o que funcionou volta para o banco.
 
 ## Próximos passos possíveis
 
-1. **Render na nuvem**: o workflow foi enviado ao repositório privado e um run de teste `still` foi disparado
-   (`gh workflow run render.yml -f modo=still -f quadro=300 -f largura=640 -f altura=360 -f samples=12`),
-   mas o GitHub manteve o job `planejar` em `queued` (sem runner atribuído) por vários minutos — não é erro de YAML.
-   Conferir/retomar com:
+1. **Render na nuvem**: o GitHub Actions ficou em `queued` (conta nova). Alternativas prontas: rodar o notebook
+   `colab/render_cena01_colab.ipynb` com GPU T4, enviar `saida/cena01.blend` ao SheepIt, ou abrir chamado no GitHub Support.
+   O workflow continua disponível para quando a conta liberar:
    ```powershell
-   gh run list --workflow render.yml
-   gh run view 52796625236            # se estiver "queued", pode cancelar: gh run cancel 52796625236
    gh workflow run render.yml -f modo=still -f quadro=300 -f largura=960 -f altura=540 -f samples=16
+   gh workflow run render.yml -f modo=video -f inicio=1 -f fim=720 -f partes=10 -f largura=640 -f altura=360 -f samples=12
    ```
-   Quando o runner voltar: rodar `still` → `video` em baixa (`640x360, 12 amostras`) → final (`1920x1080, 96 amostras`).
-   Se a fila persistir, verificar billing/permissão de Actions da conta (precisa de `gh auth refresh -s user` para consultar).
-2. Adicionar **som** (ambiente de mar + impactos nos cortes em 4 s, 10 s e 18 s) e **voz** (Algenib), seguindo `banco-referencias/som/`.
-3. Criar novas cenas chamando a skill `banco-referencias` (ela pergunta o estilo antes de começar).
-4. Devolver ao banco os ajustes aprovados de cada cena.
+2. **Prévia completa local**: `python scripts/render_paralelo.py --w 480 --h 270 --samples 6 --workers 4 --threads 3 --bounces 2`
+   → `saida/cena01-previa-completa.mp4` (30 s, 720 quadros, Cycles CPU).
+3. Adicionar **som** (ambiente de mar + impactos nos cortes em 4 s, 10 s e 18 s) e **voz** (Algenib), seguindo `banco-referencias/som/`.
+4. Criar novas cenas chamando a skill `banco-referencias` (ela pergunta o estilo antes de começar).
+5. Devolver ao banco os ajustes aprovados de cada cena.

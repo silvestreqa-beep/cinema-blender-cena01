@@ -1,6 +1,7 @@
 node_modules/
 rascunho/frames-*/
 saida/previa/
+saida/previa_paralela/
 saida/_check-*.jpg
 banco-referencias/som/*.wav
 referencias-videos/*.ogv
@@ -8,3 +9,4 @@ referencias-videos/*.ogv
 __pycache__/
 .pytest_cache/
 fichas/_brutos/
+curta-southpark/

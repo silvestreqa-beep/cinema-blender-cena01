@@ -21,6 +21,10 @@ FRAMES = arg("--frames", "300")
 SAIDA = arg("--saida", os.path.join(ROOT, "saida", "cena01-still.png"))
 W = int(arg("--w", "960")); H = int(arg("--h", "540"))
 SAMPLES = int(arg("--samples", "24"))
+THREADS = int(arg("--threads", "0"))
+BOUNCES = int(arg("--bounces", "4"))
+GPU = arg("--gpu", "0") in ("1", "true", "sim")
+SALVAR_BLEND = arg("--salvar-blend", "")
 PREFIXO = arg("--prefixo", os.path.join(ROOT, "saida", "previa", "f_"))
 
 with open(os.path.join(ROOT, "cena01", "camera.json"), encoding="utf-8") as f:
@@ -68,18 +72,47 @@ OLHO_LOCAL_Z = 11.4
 # ----------------------------- cena base -----------------------------
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
-scene.render.engine = 'CYCLES'
-scene.cycles.device = 'CPU'
-scene.cycles.samples = SAMPLES
-scene.cycles.use_adaptive_sampling = True
-scene.cycles.adaptive_threshold = 0.05
-scene.cycles.use_denoising = True
-scene.cycles.max_bounces = 4
-scene.cycles.diffuse_bounces = 2
-scene.cycles.glossy_bounces = 2
-scene.cycles.transmission_bounces = 2
-scene.cycles.volume_bounces = 0
-scene.cycles.transparent_max_bounces = 6
+ENGINE = arg("--engine", "cycles").lower()
+if ENGINE == "eevee":
+    # EEVEE roda na GPU integrada (Iris Xe via OpenGL) e e' ~10x mais rapido que o Cycles no CPU.
+    scene.render.engine = 'BLENDER_EEVEE'
+    ee = scene.eevee
+    if hasattr(ee, "taa_render_samples"): ee.taa_render_samples = max(8, SAMPLES * 4)
+    if hasattr(ee, "use_raytracing"): ee.use_raytracing = True
+    if hasattr(ee, "use_volumetric_shadows"): ee.use_volumetric_shadows = True
+    if hasattr(ee, "volumetric_tile_size"): ee.volumetric_tile_size = '4'
+    if hasattr(ee, "volumetric_samples"): ee.volumetric_samples = max(32, SAMPLES * 4)
+    if hasattr(ee, "use_gtao"): ee.use_gtao = True
+else:
+    scene.render.engine = 'CYCLES'
+    scene.cycles.device = 'CPU'
+    scene.cycles.samples = SAMPLES
+    scene.cycles.use_adaptive_sampling = True
+    scene.cycles.adaptive_threshold = 0.05
+    scene.cycles.use_denoising = True
+    scene.cycles.max_bounces = BOUNCES
+    scene.cycles.diffuse_bounces = max(1, BOUNCES - 2)
+    scene.cycles.glossy_bounces = max(1, BOUNCES - 2)
+    scene.cycles.transmission_bounces = max(1, BOUNCES - 2)
+    scene.cycles.volume_bounces = 0
+    scene.cycles.transparent_max_bounces = 6
+    if GPU:
+        # Colab/Kaggle (T4) ou qualquer NVIDIA: CUDA primeiro, OptiX como reserva.
+        prefs = bpy.context.preferences.addons['cycles'].preferences
+        for tipo in ('CUDA', 'OPTIX'):
+            try:
+                prefs.compute_device_type = tipo
+                prefs.get_devices()
+                placas = [d for d in prefs.devices if d.type == tipo]
+                if not placas: continue
+                for d in prefs.devices: d.use = (d.type == tipo)
+                scene.cycles.device = 'GPU'
+                print("GPU:", tipo, [d.name for d in placas])
+                break
+            except Exception as e:
+                print("GPU falhou", tipo, e)
+        if scene.cycles.device != 'GPU':
+            print("GPU: nenhuma placa encontrada, usando CPU")
 scene.render.resolution_x = W
 scene.render.resolution_y = H
 scene.render.resolution_percentage = 100
@@ -87,7 +120,9 @@ scene.render.fps = FPS
 scene.render.image_settings.file_format = 'PNG'
 scene.view_settings.view_transform = 'AgX'
 scene.view_settings.look = 'AgX - Medium High Contrast'
-scene.render.threads_mode = 'AUTO'
+scene.render.threads_mode = 'FIXED' if THREADS > 0 else 'AUTO'
+if THREADS > 0:
+    scene.render.threads = THREADS
 
 # ----------------------------- helpers -----------------------------
 def mat_novo(nome):
@@ -378,8 +413,17 @@ for fr in CAM["frames"]:
     else:
         cort.hide_render = False
 
+# ----------------------------- salvar .blend (opcional: SheepIt, backup) -----------------------------
+if SALVAR_BLEND:
+    scene.frame_start = 1; scene.frame_end = max(1, len(CAM["frames"]))
+    os.makedirs(os.path.dirname(os.path.abspath(SALVAR_BLEND)) or ".", exist_ok=True)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(SALVAR_BLEND))
+    print("BLEND OK:", SALVAR_BLEND)
+
 # ----------------------------- render -----------------------------
-if MODO == "still":
+if MODO == "blend":
+    print("MODO BLEND: so salvou o .blend, sem renderizar")
+elif MODO == "still":
     frames = [int(x) for x in FRAMES.split(",")]
     for fr in frames:
         scene.frame_set(fr)
