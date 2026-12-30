@@ -6,6 +6,9 @@ Replicação aqui no **OpenCode** do método ensinado no vídeo
 
 > Tudo sai de código: rascunho em Three.js, estilo medido em números, acabamento no Blender (Cycles),
 > render na nuvem (GitHub Actions) e um banco de referências que vira **skill**.
+>
+> **Repositório privado no GitHub:** https://github.com/silvestreqa-beep/cinema-blender-cena01
+> (o workflow de render já está lá; o run de teste `still` ficou em fila `queued` no GitHub Actions — ver "Próximos passos").
 
 ---
 
@@ -222,7 +225,17 @@ Quando uma cena é aprovada, o que funcionou volta para o banco.
 
 ## Próximos passos possíveis
 
-1. Rodar o **workflow na nuvem** para gerar o vídeo de 30 s em baixa e depois o final 1920×1080 / 96 amostras.
+1. **Render na nuvem**: o workflow foi enviado ao repositório privado e um run de teste `still` foi disparado
+   (`gh workflow run render.yml -f modo=still -f quadro=300 -f largura=640 -f altura=360 -f samples=12`),
+   mas o GitHub manteve o job `planejar` em `queued` (sem runner atribuído) por vários minutos — não é erro de YAML.
+   Conferir/retomar com:
+   ```powershell
+   gh run list --workflow render.yml
+   gh run view 52796625236            # se estiver "queued", pode cancelar: gh run cancel 52796625236
+   gh workflow run render.yml -f modo=still -f quadro=300 -f largura=960 -f altura=540 -f samples=16
+   ```
+   Quando o runner voltar: rodar `still` → `video` em baixa (`640x360, 12 amostras`) → final (`1920x1080, 96 amostras`).
+   Se a fila persistir, verificar billing/permissão de Actions da conta (precisa de `gh auth refresh -s user` para consultar).
 2. Adicionar **som** (ambiente de mar + impactos nos cortes em 4 s, 10 s e 18 s) e **voz** (Algenib), seguindo `banco-referencias/som/`.
 3. Criar novas cenas chamando a skill `banco-referencias` (ela pergunta o estilo antes de começar).
 4. Devolver ao banco os ajustes aprovados de cada cena.
