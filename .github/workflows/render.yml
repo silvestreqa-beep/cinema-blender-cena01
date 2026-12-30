@@ -1,0 +1,173 @@
+name: Render cena01 (Blender na nuvem, dividido em partes)
+
+# Passo 3 do metodo: divide a cena em partes, renderiza cada parte numa maquina,
+# junta tudo no final e, se uma parte falhar, refaz so aquela parte.
+# Regra de custo: rode primeiro "still" (1 quadro, baixa qualidade), depois "video"
+# em baixa, e so quando aprovar a versao final (1920x1080, 96 samples).
+# A conta gratuita do GitHub da 2.000 minutos/mes em repositorio privado.
+
+on:
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "still (1 imagem) ou video (partes + montagem)"
+        type: choice
+        default: video
+        options: [video, still]
+      quadro:
+        description: "Quadro unico para o modo still (1 a 720)"
+        default: "300"
+      inicio:
+        description: "Primeiro quadro (video)"
+        default: "1"
+      fim:
+        description: "Ultimo quadro (video)"
+        default: "720"
+      partes:
+        description: "Quantas partes (maquinas em paralelo)"
+        default: "10"
+      largura:
+        description: "Largura"
+        default: "640"
+      altura:
+        description: "Altura"
+        default: "360"
+      samples:
+        description: "Amostras do Cycles"
+        default: "12"
+
+permissions:
+  contents: read
+
+jobs:
+  planejar:
+    runs-on: ubuntu-latest
+    outputs:
+      partes: ${{ steps.plan.outputs.partes }}
+      modo: ${{ steps.plan.outputs.modo }}
+    steps:
+      - id: plan
+        env:
+          MODO: ${{ inputs.modo }}
+          QUADRO: ${{ inputs.quadro }}
+          INICIO: ${{ inputs.inicio }}
+          FIM: ${{ inputs.fim }}
+          PARTES: ${{ inputs.partes }}
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json, math, os
+          modo = os.environ["MODO"]
+          if modo == "still":
+              q = int(os.environ["QUADRO"])
+              lista = [{"indice": 0, "inicio": q, "fim": q}]
+          else:
+              inicio = int(os.environ["INICIO"]); fim = int(os.environ["FIM"]); partes = max(1, int(os.environ["PARTES"]))
+              total = fim - inicio + 1
+              tam = math.ceil(total / partes)
+              lista = [{"indice": i, "inicio": inicio + i * tam, "fim": min(fim, inicio + (i + 1) * tam - 1)}
+                       for i in range(partes) if inicio + i * tam <= fim]
+          print("modo=" + modo)
+          print("partes=" + json.dumps(lista, separators=(",", ":")))
+          EOF
+
+  render:
+    needs: planejar
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false          # se uma parte falhar, as outras continuam
+      max-parallel: 10          # 10 maquinas renderizando ao mesmo tempo
+      matrix:
+        parte: ${{ fromJson(needs.planejar.outputs.partes) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Instalar bibliotecas do Blender (bpy) e FFmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxrender1 libxxf86vm1 libxfixes3 libxi6 libxkbcommon0 libsm6 libice6 libgl1 libegl1 libgomp1 ffmpeg
+          python -m pip install --upgrade pip
+          pip install bpy==5.3.1
+
+      - name: Renderizar parte (ate 3 tentativas)
+        env:
+          W: ${{ inputs.largura }}
+          H: ${{ inputs.altura }}
+          S: ${{ inputs.samples }}
+          INI: ${{ matrix.parte.inicio }}
+          FIM: ${{ matrix.parte.fim }}
+          IND: ${{ matrix.parte.indice }}
+          MODO: ${{ needs.planejar.outputs.modo }}
+        run: |
+          set -e
+          if [ "$MODO" = "still" ]; then
+            for t in 1 2 3; do
+              python scripts/blender_cena.py -- --modo still --frames "$INI" --saida "still-$IND.png" --w "$W" --h "$H" --samples "$S" && break
+              echo "tentativa $t falhou"; sleep 5
+            done
+            test -f "still-$IND.png"
+          else
+            for t in 1 2 3; do
+              rm -rf "$RUNNER_TEMP/q"; mkdir -p "$RUNNER_TEMP/q"
+              python scripts/blender_cena.py -- --modo previa --frames "$INI-$FIM" \
+                --prefixo "$RUNNER_TEMP/q/f_" --w "$W" --h "$H" --samples "$S" && break
+              echo "tentativa $t falhou"; sleep 5
+            done
+            ffmpeg -y -hide_banner -loglevel error -framerate 24 -start_number "$INI" \
+              -i "$RUNNER_TEMP/q/f_%04d.jpg" -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p \
+              -movflags +faststart "parte-$IND.mp4"
+            test -f "parte-$IND.mp4"
+          fi
+
+      - name: Guardar resultado da parte
+        uses: actions/upload-artifact@v4
+        with:
+          name: parte-${{ matrix.parte.indice }}
+          path: |
+            parte-${{ matrix.parte.indice }}.mp4
+            still-${{ matrix.parte.indice }}.png
+          if-no-files-found: ignore
+          retention-days: 14
+
+  montar:
+    needs: [planejar, render]
+    if: needs.planejar.outputs.modo == 'video'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Baixar todas as partes
+        uses: actions/download-artifact@v4
+        with:
+          pattern: parte-*
+          path: partes
+
+      - name: Juntar as partes num filme so (FFmpeg)
+        run: |
+          set -e
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          python3 - <<'EOF'
+          import glob, os, re
+          arqs = glob.glob("partes/**/*.mp4", recursive=True)
+          arqs.sort(key=lambda p: int(re.search(r"parte-(\d+)", p).group(1)))
+          assert arqs, "nenhuma parte encontrada"
+          with open("lista.txt", "w") as f:
+              for a in arqs:
+                  f.write("file '%s'\n" % os.path.abspath(a))
+          print("partes:", len(arqs)); print(open("lista.txt").read())
+          EOF
+          mkdir -p saida
+          ffmpeg -y -hide_banner -loglevel error -f concat -safe 0 -i lista.txt \
+            -c copy -movflags +faststart saida/cena01-final.mp4
+          ffprobe -v error -show_entries format=duration:stream=width,height,r_frame_rate -of csv=p=0 saida/cena01-final.mp4
+
+      - name: Publicar o filme como artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cena01-final
+          path: saida/cena01-final.mp4
+          retention-days: 14

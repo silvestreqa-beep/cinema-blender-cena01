@@ -1,0 +1,98 @@
+{
+  "resumo": {
+    "n_videos": 3,
+    "plano_medio_s": 16.28,
+    "plano_min_s": 11.04,
+    "plano_max_s": 16.28,
+    "cortes_por_min": 0.0,
+    "luz_media": 0.309,
+    "contraste": 0.156,
+    "saturacao_media": 0.452,
+    "ceu_menos_agua": 0.147,
+    "azul_menos_vermelho": 0.14,
+    "movimento_entre_amostras": 0.0297
+  },
+  "por_video": [
+    {
+      "arquivo": "ref01.ogv",
+      "largura": 1920,
+      "altura": 1080,
+      "fps": 25.0,
+      "duracao_s": 20.96,
+      "cortes_s": [],
+      "planos_s": [
+        20.96
+      ],
+      "plano_medio_s": 20.96,
+      "plano_min_s": 20.96,
+      "plano_max_s": 20.96,
+      "cortes_por_min": 0.0,
+      "luz_media": 0.245,
+      "contraste": 0.054,
+      "sombras_frac": 0.08,
+      "altas_luz_frac": 0.0,
+      "ceu_medio": 0.261,
+      "agua_media": 0.237,
+      "ceu_menos_agua": 0.024,
+      "saturacao_media": 0.46,
+      "matiz_dominante_grau": 202.5,
+      "azul_menos_vermelho": 0.152,
+      "movimento_entre_amostras": 0.0277,
+      "linha_horizonte_rel": 0.96
+    },
+    {
+      "arquivo": "ref02.ogv",
+      "largura": 1920,
+      "altura": 1080,
+      "fps": 25.0,
+      "duracao_s": 16.84,
+      "cortes_s": [],
+      "planos_s": [
+        16.84
+      ],
+      "plano_medio_s": 16.84,
+      "plano_min_s": 16.84,
+      "plano_max_s": 16.84,
+      "cortes_por_min": 0.0,
+      "luz_media": 0.526,
+      "contraste": 0.256,
+      "sombras_frac": 0.007,
+      "altas_luz_frac": 0.017,
+      "ceu_medio": 0.777,
+      "agua_media": 0.4,
+      "ceu_menos_agua": 0.377,
+      "saturacao_media": 0.229,
+      "matiz_dominante_grau": 217.5,
+      "azul_menos_vermelho": 0.137,
+      "movimento_entre_amostras": 0.0356,
+      "linha_horizonte_rel": 0.54
+    },
+    {
+      "arquivo": "ref03.ogv",
+      "largura": 1920,
+      "altura": 1080,
+      "fps": 25.0,
+      "duracao_s": 11.04,
+      "cortes_s": [],
+      "planos_s": [
+        11.04
+      ],
+      "plano_medio_s": 11.04,
+      "plano_min_s": 11.04,
+      "plano_max_s": 11.04,
+      "cortes_por_min": 0.0,
+      "luz_media": 0.155,
+      "contraste": 0.157,
+      "sombras_frac": 0.557,
+      "altas_luz_frac": 0.0,
+      "ceu_medio": 0.182,
+      "agua_media": 0.141,
+      "ceu_menos_agua": 0.04,
+      "saturacao_media": 0.668,
+      "matiz_dominante_grau": 157.5,
+      "azul_menos_vermelho": 0.13,
+      "movimento_entre_amostras": 0.0257,
+      "linha_horizonte_rel": 0.07
+    }
+  ]
+}

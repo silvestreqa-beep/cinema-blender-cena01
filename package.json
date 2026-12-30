@@ -1,0 +1,19 @@
+{
+  "name": "cinema-blender",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Rascunho 3D em Three.js, estilo em numeros, acabamento em Blender e render na nuvem (GitHub Actions) - replicado do metodo do video BARO.",
+  "scripts": {
+    "teste": "node rascunho/render.mjs teste",
+    "rascunho": "node rascunho/render.mjs cena01",
+    "estilo": "python scripts/analisar_estilo.py",
+    "fichas": "python scripts/render_fichas.py",
+    "cena:still": "python scripts/render_cena.py still",
+    "cena:previa": "python scripts/render_cena.py previa"
+  },
+  "dependencies": {
+    "playwright-core": "^1.66.1",
+    "three": "^0.188.0"
+  }
+}

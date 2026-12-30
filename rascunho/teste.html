@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Teste 5s - Three.js</title>
+<style>
+  html, body { margin: 0; background: #0b0f14; overflow: hidden; }
+  canvas { display: block; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "/node_modules/three/build/three.module.js" } }
+</script>
+</head>
+<body>
+<script type="module">
+import * as THREE from 'three';
+
+const params = new URLSearchParams(location.search);
+const W = +(params.get('w') || 1280);
+const H = +(params.get('h') || 720);
+const FPS = +(params.get('fps') || 24);
+const DURATION = 5;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.setSize(W, H);
+renderer.shadowMap.enabled = true;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9fb4c7);
+scene.fog = new THREE.FogExp2(0x9fb4c7, 0.018);
+
+const camera = new THREE.PerspectiveCamera(35, W / H, 0.1, 500);
+
+// chao
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(120, 120),
+  new THREE.MeshStandardMaterial({ color: 0x4d5c66, roughness: 0.95 })
+);
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+const grid = new THREE.GridHelper(120, 60, 0x6c7f8c, 0x63747f);
+grid.position.y = 0.01;
+scene.add(grid);
+
+// bloco laranja
+const block = new THREE.Mesh(
+  new THREE.BoxGeometry(1.6, 2.2, 1.6),
+  new THREE.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.55 })
+);
+block.position.set(0, 1.1, 0);
+block.castShadow = true;
+scene.add(block);
+
+// marcador pequeno para dar sensacao de escala
+const pillar = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.18, 0.18, 1.2, 16),
+  new THREE.MeshStandardMaterial({ color: 0x2e3b45, roughness: 0.8 })
+);
+pillar.position.set(-3.2, 0.6, -1.5);
+pillar.castShadow = true;
+scene.add(pillar);
+
+// luzes
+const hemi = new THREE.HemisphereLight(0xdfe9f2, 0x3a444c, 1.1);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff0dd, 2.4);
+sun.position.set(-6, 9, 5);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -12;
+sun.shadow.camera.right = 12;
+sun.shadow.camera.top = 12;
+sun.shadow.camera.bottom = -12;
+scene.add(sun);
+
+function cameraAt(t) {
+  // camera comeca longe, avanca ate perto e sobe um pouco; orbita leve para mostrar o bloco
+  const k = THREE.MathUtils.smoothstep(t, 0, DURATION);
+  const x = THREE.MathUtils.lerp(-5.2, 2.6, k);
+  const y = THREE.MathUtils.lerp(1.6, 2.4, k);
+  const z = THREE.MathUtils.lerp(9.5, 5.2, k);
+  camera.position.set(x, y, z);
+  camera.lookAt(0, 1.1, 0);
+}
+
+function renderAt(t) {
+  cameraAt(t);
+  renderer.render(scene, camera);
+}
+
+window.__duration = DURATION;
+window.__fps = FPS;
+window.__renderAt = renderAt;
+window.__ready = true;
+renderAt(0);
+</script>
+</body>
+</html>

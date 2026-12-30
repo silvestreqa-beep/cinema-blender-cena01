@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Animatic - A Criatura (30s) - Three.js</title>
+<style>
+  html, body { margin: 0; background: #0b0f14; overflow: hidden; }
+  canvas { display: block; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "/node_modules/three/build/three.module.js" } }
+</script>
+</head>
+<body>
+<script type="module">
+import * as THREE from 'three';
+import {
+  FPS, DURACAO, CORES, OLHO,
+  cameraAt, elevacaoCriatura, nivelAgua, cortinaAgua, aberturaOlho, olhar, dilatacaoPupila,
+} from '/cena01/direcao.js';
+
+const params = new URLSearchParams(location.search);
+const W = +(params.get('w') || 1280);
+const H = +(params.get('h') || 720);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.setSize(W, H);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(CORES.ceu);
+scene.fog = new THREE.FogExp2(CORES.ceu, 0.0065);
+
+const camera = new THREE.PerspectiveCamera(35, W / H, 0.1, 600);
+
+// ---------- luz (difusa e fria, estilo.md) ----------
+scene.add(new THREE.HemisphereLight(0xd8e4ec, 0x22313b, 1.35));
+const sun = new THREE.DirectionalLight(0xeaf0f4, 2.1);
+sun.position.set(-18, 24, 10);
+scene.add(sun);
+const rim = new THREE.DirectionalLight(0xbcd2e2, 0.6);
+rim.position.set(14, 6, -20);
+scene.add(rim);
+
+// ---------- agua ----------
+const AGUA_W = 420, AGUA_SEG = 132;
+const waterGeo = new THREE.PlaneGeometry(AGUA_W, AGUA_W, AGUA_SEG, AGUA_SEG);
+waterGeo.rotateX(-Math.PI / 2);
+const waterMat = new THREE.MeshStandardMaterial({ color: CORES.agua, roughness: 0.34, metalness: 0.32 });
+const water = new THREE.Mesh(waterGeo, waterMat);
+scene.add(water);
+const wBase = waterGeo.attributes.position.array.slice();
+
+function atualizarAgua(t) {
+  const pos = waterGeo.attributes.position;
+  const arr = pos.array;
+  const nivel = nivelAgua(t);
+  const curta = cortinaAgua(t);
+  const amp = 1 + 0.6 * curta;
+  for (let i = 0; i < arr.length; i += 3) {
+    const x = wBase[i], z = wBase[i + 2];
+    const onda =
+      0.34 * Math.sin(0.16 * x + 0.9 * t) +
+      0.22 * Math.sin(0.27 * z - 1.3 * t + 0.06 * x) +
+      0.12 * Math.sin(0.55 * (x + z) + 2.1 * t);
+    arr[i + 1] = nivel + onda * amp;
+  }
+  pos.needsUpdate = true;
+  waterGeo.computeVertexNormals();
+}
+
+// ---------- balsa + naufrago ----------
+const CRIATURA_Z = OLHO.z - 6.05;
+const raft = new THREE.Group();
+const madeira = new THREE.MeshStandardMaterial({ color: 0x5b4330, roughness: 0.9 });
+for (let i = -1; i <= 1; i++) {
+  const tronco = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 2.5, 14), madeira);
+  tronco.rotation.x = Math.PI / 2;
+  tronco.position.set(i * 0.36, 0, 0);
+  raft.add(tronco);
+}
+const naugrafo = new THREE.Mesh(
+  new THREE.CapsuleGeometry(0.15, 0.5, 6, 12),
+  new THREE.MeshStandardMaterial({ color: 0x8a3a22, roughness: 0.85 })
+);
+naugrafo.position.set(0, 0.62, 0.1);
+raft.add(naugrafo);
+const cabeca = new THREE.Mesh(
+  new THREE.SphereGeometry(0.16, 16, 12),
+  new THREE.MeshStandardMaterial({ color: 0xcaa98c, roughness: 0.8 })
+);
+cabeca.position.set(0, 1.12, 0.1);
+raft.add(cabeca);
+raft.position.set(0, 0.12, 0);
+scene.add(raft);
+
+// ---------- criatura (silhueta escura contra a neblina) ----------
+const criatura = new THREE.Group();
+const pele = new THREE.MeshStandardMaterial({ color: CORES.criatura, roughness: 0.78, metalness: 0.05 });
+
+const corpo = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), pele);
+corpo.scale.set(20, 12, 8);
+criatura.add(corpo);
+
+const cabecaCr = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), pele);
+cabecaCr.scale.set(9.5, 6.8, 6.2);
+cabecaCr.position.set(0, 6.8, 1.6);
+criatura.add(cabecaCr);
+
+for (let i = -2; i <= 2; i++) {
+  const crista = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), pele);
+  crista.scale.set(1.9, 6.4 - Math.abs(i) * 0.7, 1.3);
+  crista.position.set(i * 6.2, 7.6 - Math.abs(i) * 0.5, -3.6);
+  criatura.add(crista);
+}
+
+// olho
+const olhoGrupo = new THREE.Group();
+olhoGrupo.position.set(OLHO.x, OLHO.y, 6.05);
+const esclera = new THREE.Mesh(
+  new THREE.SphereGeometry(1.6, 40, 28),
+  new THREE.MeshStandardMaterial({ color: 0xcfc39b, roughness: 0.22, metalness: 0.05 })
+);
+olhoGrupo.add(esclera);
+const iris = new THREE.Mesh(
+  new THREE.CircleGeometry(0.72, 40),
+  new THREE.MeshStandardMaterial({ color: CORES.iris, roughness: 0.25 })
+);
+olhoGrupo.add(iris);
+const pupila = new THREE.Mesh(
+  new THREE.CircleGeometry(0.32, 32),
+  new THREE.MeshBasicMaterial({ color: 0x050505 })
+);
+olhoGrupo.add(pupila);
+const brilho = new THREE.Mesh(
+  new THREE.CircleGeometry(0.09, 16),
+  new THREE.MeshBasicMaterial({ color: 0xffffff })
+);
+olhoGrupo.add(brilho);
+criatura.add(olhoGrupo);
+
+// palpebra/pescoco escuro atras do olho para dar profundidade
+const orbita = new THREE.Mesh(
+  new THREE.TorusGeometry(1.72, 0.28, 12, 40),
+  new THREE.MeshStandardMaterial({ color: 0x18242e, roughness: 0.9 })
+);
+orbita.position.copy(olhoGrupo.position);
+criatura.add(orbita);
+
+criatura.position.set(0, -13, CRIATURA_Z);
+scene.add(criatura);
+
+function atualizarOlho(t) {
+  const a = aberturaOlho(t);
+  olhoGrupo.scale.set(1, Math.max(0.03, a), 1);
+  const o = olhar(t);
+  const ox = o.x * 0.85, oy = o.y * 0.85;
+  const z = Math.sqrt(Math.max(0.05, 1.6 * 1.6 - ox * ox - oy * oy)) + 0.012;
+  iris.position.set(ox, oy, z);
+  pupila.position.set(ox, oy, z + 0.006);
+  pupila.scale.set(dilatacaoPupila(t), dilatacaoPupila(t), 1);
+  brilho.position.set(ox - 0.22, oy + 0.24, z + 0.012);
+}
+
+// ---------- cortina de agua (10-13,5 s) ----------
+const cortinaMat = new THREE.MeshStandardMaterial({
+  color: 0x9ab6c6, roughness: 0.2, metalness: 0.1, transparent: true, opacity: 0, side: THREE.DoubleSide,
+});
+const cortina = new THREE.Mesh(new THREE.CylinderGeometry(13, 15, 26, 40, 1, true), cortinaMat);
+cortina.position.set(0, 0, CRIATURA_Z + 1);
+scene.add(cortina);
+
+function renderAt(t) {
+  // camera (mesmo arquivo de camera do Blender)
+  const c = cameraAt(t);
+  camera.fov = c.fov;
+  camera.updateProjectionMatrix();
+  camera.position.set(c.pos[0], c.pos[1], c.pos[2]);
+  camera.lookAt(c.target[0], c.target[1], c.target[2]);
+
+  // agua
+  atualizarAgua(t);
+
+  // balsa balanca de leve
+  const nivel = nivelAgua(t);
+  raft.position.y = nivel * 0.55 + 0.12 * Math.sin(2.2 * t) + 0.05 * Math.sin(3.1 * t + 1);
+  raft.rotation.z = 0.06 * Math.sin(1.9 * t);
+  raft.rotation.x = 0.04 * Math.sin(1.4 * t + 0.5);
+
+  // criatura sobe 13 m entre 4 e 10 s
+  criatura.position.y = elevacaoCriatura(t);
+
+  // olho
+  atualizarOlho(t);
+
+  // cortina
+  const cu = cortinaAgua(t);
+  cortina.visible = cu > 0.001;
+  if (cortina.visible) {
+    cortinaMat.opacity = 0.42 * cu;
+    cortina.scale.set(1, 0.25 + 0.9 * cu, 1);
+    cortina.position.y = 10 - 16 * cu;
+  }
+
+  renderer.render(scene, camera);
+}
+
+window.__duration = DURACAO;
+window.__fps = FPS;
+window.__renderAt = renderAt;
+window.__ready = true;
+renderAt(0);
+</script>
+</body>
+</html>

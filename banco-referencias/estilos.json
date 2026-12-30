@@ -1,0 +1,45 @@
+{
+  "atualizado": "2026-12-30",
+  "estilos": [
+    {
+      "id": "mar-neblina-fria",
+      "nome": "Mar com neblina fria (padrão do canal)",
+      "origem": "referencias-videos/ref01, ref02, ref03 (CC0, Wikimedia Commons) + estilo.md",
+      "resumo": "oceano escuro, céu/neblina claro e frio, criatura sempre mais escura que o céu, câmera baixa na linha da água, movimento lento.",
+      "perguntas": [
+        {
+          "id": "camera",
+          "pergunta": "Câmera na água ou câmera de cima?",
+          "opcoes": [
+            { "id": "na-agua", "rotulo": "Câmera na água (altura 1,25 m, lente 35 mm)" },
+            { "id": "de-cima", "rotulo": "Câmera de cima (drone, 40 m, lente 24 mm)" }
+          ]
+        },
+        {
+          "id": "luz",
+          "pergunta": "Luz de manhã ou de fim de tarde?",
+          "opcoes": [
+            { "id": "manha", "rotulo": "Manhã fria e difusa (céu claro, sem sol direto)" },
+            { "id": "tarde", "rotulo": "Fim de tarde (sol baixo, sombras longas, leve calor no horizonte)" }
+          ]
+        }
+      ],
+      "arquivos": {
+        "luz": "luz/estilo-neblina-fria.md",
+        "camera": "camera/plano-baixo-na-agua.md",
+        "textura": "textura/pele-tres-escalas.md",
+        "som": "som/impacto-e-ambiente.md"
+      },
+      "numeros": "estilo.md"
+    }
+  ],
+  "projetos_prontos": [
+    {
+      "nome": "cena01 — A Criatura (30 s)",
+      "pasta": "cena01/",
+      "camera": "cena01/camera.json",
+      "animatic": "saida/cena01-animatic.mp4",
+      "reaproveitar": "direcao.js (curvas de elevação, água, olhar), scripts/blender_cena.py (oceano, pele em 3 escalas, olho, cortina)"
+    }
+  ]
+}

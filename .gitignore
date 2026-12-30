@@ -1,0 +1,10 @@
+node_modules/
+rascunho/frames-*/
+saida/previa/
+saida/_check-*.jpg
+banco-referencias/som/*.wav
+referencias-videos/*.ogv
+*.blend1
+__pycache__/
+.pytest_cache/
+fichas/_brutos/
