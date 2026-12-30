@@ -6,6 +6,8 @@ saida/_check-*.jpg
 banco-referencias/som/*.wav
 referencias-videos/*.ogv
 *.blend1
+saida/cena01-som.wav
+curta-southpark/
 __pycache__/
 .pytest_cache/
 fichas/_brutos/

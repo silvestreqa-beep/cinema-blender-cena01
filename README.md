@@ -256,6 +256,28 @@ Quando uma cena é aprovada, o que funcionou volta para o banco.
 | Python 3.15 + Pillow + NumPy | PATH |
 | GitHub CLI autenticado (`silvestreqa-beep`) | `gh` |
 
+## Som da cena (sintetizado, 30 s)
+
+`scripts/gerar_som.py` sintetiza em Python puro (NumPy) o áudio de 30 s em estéreo/48 kHz seguindo o mapa de
+`banco-referencias/som/impacto-e-ambiente.md`:
+
+| Tempo | Som | RMS medido |
+|---|---|---|
+| 0–4 s | mar calmo + vento | −27,8 dB |
+| 4–10 s | sub grave (32→58 Hz) crescendo | −22,4 dB |
+| 10–13,5 s | whoosh (cortina d'água) + respingo | −24,9 dB |
+| 18,0 s | impacto seco (42 Hz, decai em 0,07 s) | −9,1 dB |
+| 18,1–18,4 s | silêncio antes do olho abrir | −33,8 dB |
+| 21,4–25,6 s | batimentos (lub-dub 52 Hz) | −25,8 dB |
+| 26–30 s | respiração + ping em 28,2 s (880/1320 Hz) | −22,8 dB |
+
+```powershell
+python scripts/gerar_som.py                                  # → saida/cena01-som.wav
+python scripts/mux_som.py saida/cena01-previa-completa.mp4   # → saida/cena01-com-som.mp4
+```
+
+---
+
 ## Próximos passos possíveis
 
 1. **Render na nuvem**: o GitHub Actions ficou em `queued` (conta nova). Alternativas prontas: rodar o notebook
